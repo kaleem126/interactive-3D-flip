@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Code Breaker — The Array Heist</title>
+  <style>
+    :root{--bg:#0b1020;--panel:#0f1724;--accent:#00d4ff;--muted:#97a0b3;--success:#24d39a}
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071028,#081423);color:#e6f0ff}
+    .wrap{max-width:1100px;margin:32px auto;padding:24px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .sub{color:var(--muted);font-size:13px}
+
+    /* Array display */
+    .array-board{background:rgba(255,255,255,0.02);padding:18px;border-radius:10px;margin-bottom:16px}
+    .cells{display:flex;gap:12px;justify-content:center;align-items:center;min-height:84px}
+    .cell{width:64px;height:64px;border-radius:8px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;font-size:20px;color:#dbefff;position:relative;transition:transform 300ms cubic-bezier(.2,.9,.2,1),opacity 250ms,filter 250ms}
+    .cell.empty{color:var(--muted);font-size:16px}
+    .cell.highlight{box-shadow:0 6px 18px rgba(0,212,255,0.08), 0 0 0 4px rgba(0,212,255,0.06) inset;transform:scale(1.06)}
+    .cell.inserted{animation:fadeIn 420ms ease forwards}
+    .cell.deleted{animation:shrinkFade 420ms ease forwards}
+    @keyframes fadeIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+    @keyframes shrinkFade{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.4) rotate(-10deg)}}
+
+    /* Controls */
+    .controls{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+    .panel{background:var(--panel);padding:12px;border-radius:10px;min-width:240px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type=number], input[type=text], select{width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .row{display:flex;gap:8px}
+    button{background:linear-gradient(90deg,var(--accent),#58f0ff);border:none;padding:8px 10px;border-radius:8px;color:#04202a;font-weight:700;cursor:pointer}
+    .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+
+    .meta{display:flex;gap:18px;align-items:center}
+    .msgs{min-height:48px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.01);color:var(--muted);font-size:14px}
+
+    .status{display:flex;gap:12px;align-items:center}
+    .timer{background:rgba(0,0,0,0.25);padding:8px 12px;border-radius:8px}
+
+    /* success */
+    .victory{background:linear-gradient(90deg,#0df1a6,#00d4ff);padding:8px;border-radius:8px;color:#022b22;font-weight:800}
+
+    footer{margin-top:12px;color:var(--muted);font-size:12px;text-align:center}
+
+    /* Responsive */
+    @media (max-width:760px){.cells{flex-wrap:wrap}.panel{min-width:100%}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Code Breaker — The Array Heist</h1>
+        <div class="sub">Manipulate the array to find the secret pattern. Learn insertion, deletion and pattern search!</div>
+      </div>
+      <div class="meta">
+        <div class="status">
+          <div class="timer">⏱ <span id="timerLabel">--:--</span></div>
+          <div id="levelBadge" class="timer">Level 1</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="array-board">
+      <div class="cells" id="cells"></div>
+    </section>
+
+    <section class="controls">
+      <div class="panel" style="flex:1">
+        <label>Insert at Index (0-based)</label>
+        <div class="row">
+          <input id="insertIndex" type="number" min="0" max="9" value="0" />
+          <input id="insertValue" type="number" min="0" max="9" value="5" />
+          <button id="btnInsert">Insert</button>
+        </div>
+
+        <hr style="margin:10px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+        <label>Delete at Index (0-based)</label>
+        <div class="row">
+          <input id="deleteIndex" type="number" min="0" max="9" value="0" />
+          <button id="btnDelete" class="btn-ghost">Delete</button>
+        </div>
+      </div>
+
+      <div class="panel" style="flex:1">
+        <label>Search Pattern (comma-separated, e.g. 2,1,4)</label>
+        <div class="row">
+          <input id="patternInput" type="text" placeholder="e.g. 2,1,4" />
+          <button id="btnSearch">Search</button>
+        </div>
+
+        <hr style="margin:10px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+        <label>Game Options</label>
+        <div class="row">
+          <select id="levelSelect">
+            <option value="1">Level 1 — 2-digit</option>
+            <option value="2">Level 2 — 3-digit</option>
+            <option value="3">Level 3 — 3-digit (reverse)</option>
+          </select>
+          <button id="btnReset" class="btn-ghost">Reset</button>
+        </div>
+
+        <div style="margin-top:8px" class="row">
+          <button id="btnStartTimer" class="btn-ghost">Start Time Attack (60s)</button>
+          <button id="btnStopTimer" class="btn-ghost">Stop</button>
+        </div>
+      </div>
+
+      <div class="panel" style="min-width:260px">
+        <label>Game Messages</label>
+        <div class="msgs" id="msgs">Welcome — find the hidden pattern to crack the code.</div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:space-between;align-items:center">
+          <div>Secret pattern: <strong id="patternHidden">- - -</strong></div>
+          <div id="bestTime" style="color:var(--muted)">Best: --</div>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button id="btnAutoFill" class="btn-ghost">Auto-fill random digits</button>
+          <button id="btnShuffle" class="btn-ghost">Shuffle</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>Tip: Insert shifts elements to the right; Delete shifts left. The array length is fixed at 10.</footer>
+  </div>
+
+  <script>
+    // --- Game state ---
+    const SIZE = 10;
+    let arr = new Array(SIZE).fill(null);
+    const cellsEl = document.getElementById('cells');
+    const msgs = document.getElementById('msgs');
+    const patternHidden = document.getElementById('patternHidden');
+    const levelSelect = document.getElementById('levelSelect');
+    const levelBadge = document.getElementById('levelBadge');
+    const timerLabel = document.getElementById('timerLabel');
+    const bestTime = document.getElementById('bestTime');
+
+    // secret pattern
+    let secretPattern = [];
+    let level = 1;
+
+    // timer
+    let timer = null; let remaining = 0; let startTime = null;
+    let best = null;
+
+    // audio (simple beeps)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const audioCtx = AudioCtx ? new AudioCtx() : null;
+    function beep(freq=880,dur=0.12){ if(!audioCtx) return; const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=freq; g.gain.value=0.08; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+dur); setTimeout(()=>o.stop(), dur*1000+10); }
+    function buzz(){ if(!audioCtx) return; beep(160,0.29); }
+    function fanfare(){ if(!audioCtx) return; const seq=[880,988,784,660]; let t=0; seq.forEach((f,i)=>setTimeout(()=>beep(f,0.16), t+=120)); }
+
+    // --- Render ---
+    function render(){ cellsEl.innerHTML=''; arr.forEach((v,i)=>{
+      const d = document.createElement('div'); d.className='cell'+(v===null?' empty':''); d.dataset.index = i;
+      d.innerHTML = v===null? '<span>—</span>':('<strong>'+v+'</strong>');
+      cellsEl.appendChild(d);
+    })}
+
+    // initial fill small sample
+    function autoFillRandom(){ arr = new Array(SIZE).fill(null).map(()=>Math.random()<0.5?null:Math.floor(Math.random()*10)); render(); msg('Auto-filled random digits.'); }
+
+    // messages
+    function msg(t, type='info'){ msgs.textContent = t; if(type==='err'){ msgs.style.color='salmon'; } else if(type==='success'){ msgs.style.color='var(--success)'; } else { msgs.style.color='var(--muted)'; } }
+
+    // index validation
+    function validIndex(i){ return Number.isInteger(i) && i>=0 && i<SIZE; }
+
+    // insert with animation and shifting
+    async function insertAt(index, value){
+      if(!validIndex(index)){ msg('Index out of bounds!', 'err'); buzz(); return; }
+      if(!Number.isInteger(value) || value<0 || value>9){ msg('Value must be 0–9', 'err'); buzz(); return; }
+      // shift right from end down to index
+      // if last is occupied will be dropped
+      for(let i=SIZE-1;i>index;i--){ arr[i] = arr[i-1]; }
+      arr[index] = value;
+      render(); // give inserted effect
+      const cell = cellsEl.querySelector('[data-index="'+index+'"]');
+      cell.classList.add('inserted'); beep(1200,0.06);
+      msg(`Inserted ${value} at index ${index}!`);
+      checkSecret();
+    }
+
+    // delete at index
+    async function deleteAt(index){ if(!validIndex(index)){ msg('Index out of bounds!', 'err'); buzz(); return; }
+      if(arr[index]===null){ msg('No element at that index to delete', 'err'); buzz(); return; }
+      // mark deleted
+      const cell = cellsEl.querySelector('[data-index="'+index+'"]'); cell.classList.add('deleted');
+      // shift left
+      for(let i=index;i<SIZE-1;i++){ arr[i]=arr[i+1]; }
+      arr[SIZE-1]=null;
+      setTimeout(()=>{ render(); msg(`Deleted element at index ${index}.`); checkSecret(); }, 360);
+      beep(420,0.08);
+    }
+
+    // parse pattern string like "2,1,4"
+    function parsePattern(str){ if(!str) return null; const parts = str.split(',').map(s=>s.trim()).filter(s=>s.length);
+      const nums = parts.map(p=>Number(p)); if(nums.some(n=>Number.isNaN(n) || n<0 || n>9)) return null; return nums; }
+
+    // linear search with highlight animation
+    async function searchPattern(pat){ if(!Array.isArray(pat) || pat.length===0){ msg('Enter a valid pattern (e.g., 1,2,3)','err'); buzz(); return; }
+      msg('Searching pattern ['+pat.join(',')+']...');
+      const len = pat.length; let foundAt = -1;
+      for(let start=0;start<=SIZE-len;start++){
+        // highlight slice
+        clearHighlights();
+        for(let k=0;k<len;k++){ const el = cellsEl.querySelector('[data-index="'+(start+k)+'"]'); if(el) el.classList.add('highlight'); }
+        await new Promise(r=>setTimeout(r, 420));
+        // check
+        let match=true;
+        for(let k=0;k<len;k++){
+          if(arr[start+k]===null || arr[start+k]!==pat[k]){ match=false; break; }
+        }
+        if(match){ foundAt = start; break; }
+      }
+      clearHighlights();
+      if(foundAt>=0){ msg('Pattern found at index '+foundAt+' — Level Complete!', 'success'); fanfare(); setTimeout(()=>flashVictory(), 80); return true; }
+      else{ msg('Pattern not found. Keep trying.'); buzz(); return false; }
+    }
+
+    function clearHighlights(){ cellsEl.querySelectorAll('.highlight').forEach(n=>n.classList.remove('highlight')); }
+
+    // secret pattern generation
+    function genSecret(lvl){ if(lvl==1){ const a=Math.floor(Math.random()*10), b=Math.floor(Math.random()*10); secretPattern=[a,b]; }
+      else if(lvl==2){ secretPattern=[rand(),rand(),rand()]; }
+      else { secretPattern=[rand(),rand(),rand()].reverse(); }
+      patternHidden.textContent = secretPattern.map(x=>'['+x+']').join(' ');
+    }
+    function rand(){ return Math.floor(Math.random()*10); }
+
+    // check if current array contains secret pattern
+    function checkSecret(){ const pat = secretPattern; for(let i=0;i<=SIZE-pat.length;i++){ let ok=true; for(let j=0;j<pat.length;j++){ if(arr[i+j]===null || arr[i+j]!==pat[j]){ ok=false; break; } } if(ok){ // success
+          const elapsed = startTime? Math.floor((Date.now()-startTime)/1000): null; if(elapsed!==null && timer){ msg(`You cracked the code in ${elapsed} seconds!`, 'success'); if(best===null || elapsed<best){ best=elapsed; bestTime.textContent = 'Best: '+best+'s'; } stopTimer(); } else { msg('Level Complete! Pattern matched!', 'success'); }
+          fanfare(); flashVictory(); return true; } }
+      return false; }
+
+    function flashVictory(){ levelBadge.classList.add('victory'); setTimeout(()=>levelBadge.classList.remove('victory'), 1200); }
+
+    // timer functions
+    function startTimer(seconds=60){ stopTimer(); remaining = seconds; startTime = Date.now(); timerLabel.textContent = formatTime(remaining);
+      timer = setInterval(()=>{ const elapsedSecs = Math.floor((Date.now()-startTime)/1000); const left = Math.max(0, seconds-elapsedSecs); timerLabel.textContent = formatTime(left); if(left<=0){ msg('Time up! You failed to crack the code.', 'err'); buzz(); stopTimer(); } }, 250);
+      msg('Time attack started — '+seconds+' seconds.'); }
+    function stopTimer(){ if(timer) clearInterval(timer); timer=null; startTime=null; timerLabel.textContent='--:--'; }
+    function formatTime(s){ if(s<0) s=0; const mm=Math.floor(s/60); const ss=s%60; return `${mm}:${ss.toString().padStart(2,'0')}` }
+
+    // shuffle array
+    function shuffle(){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } render(); msg('Array shuffled.'); }
+
+    // event wiring
+    document.getElementById('btnInsert').addEventListener('click', ()=>{
+      const idx = Number(document.getElementById('insertIndex').value);
+      const val = Number(document.getElementById('insertValue').value);
+      insertAt(idx,val);
+    });
+    document.getElementById('btnDelete').addEventListener('click', ()=>{
+      const idx = Number(document.getElementById('deleteIndex').value);
+      deleteAt(idx);
+    });
+    document.getElementById('btnSearch').addEventListener('click', async ()=>{
+      const pat = parsePattern(document.getElementById('patternInput').value);
+      if(!pat) { msg('Enter a valid pattern (e.g., 1,2,3)','err'); buzz(); return; }
+      const found = await searchPattern(pat);
+      if(found) performLevelPass();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', ()=>{
+      arr = new Array(SIZE).fill(null); render(); msg('Array cleared.'); stopTimer();
+    });
+    document.getElementById('btnAutoFill').addEventListener('click', ()=>{ autoFillRandom(); });
+    document.getElementById('btnShuffle').addEventListener('click', ()=>{ shuffle(); });
+
+    levelSelect.addEventListener('change', ()=>{ level = Number(levelSelect.value); levelBadge.textContent = 'Level '+level; genSecret(level); msg('Level set to '+level); stopTimer(); });
+
+    document.getElementById('btnStartTimer').addEventListener('click', ()=>{ startTimer(60); });
+    document.getElementById('btnStopTimer').addEventListener('click', ()=>{ stopTimer(); msg('Timer stopped.'); });
+
+    // level progression handler
+    function performLevelPass(){ // give small celebration and advance if applicable
+      flashVictory(); fanfare(); if(level<3){ level++; levelSelect.value = level; levelBadge.textContent = 'Level '+level; genSecret(level); msg('Advancing to Level '+level+' — new secret generated!','success'); } else { msg('You finished all levels! Reset or play again.','success'); } }
+
+    // initial setup
+    (function init(){ render(); genSecret(level); levelBadge.textContent='Level '+level; msg('Welcome — find the hidden pattern to crack the code. Level '+level); })();
+
+    // expose some helpers for console debugging
+    window._game = {arr,render,insertAt,deleteAt,searchPattern,genSecret};
+  </script>
+</body>
+</html>
